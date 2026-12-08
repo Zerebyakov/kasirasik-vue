@@ -89,6 +89,11 @@ const routes = [
                 name:"cashier-history",
                 component: ()=>import("../views/cashier/HistoryView.vue")
             },
+            {
+            path: "about",
+            name: "cashier-about",
+            component: () => import("../views/cashier/AboutView.vue")
+            },
         ]
     },
     {
