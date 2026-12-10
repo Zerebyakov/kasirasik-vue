@@ -1,10 +1,9 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
-import { authService } from "../services/auth.services";
+import { authService } from "../services/auth.services.js";
 
 export const useAuthStore = defineStore("auth", () => {
   const user = ref(null);
-
   const token = ref(localStorage.getItem("token"));
 
   const loading = ref(false);
@@ -13,9 +12,7 @@ export const useAuthStore = defineStore("auth", () => {
   const isAuthenticated = computed(() => Boolean(user.value && token.value));
 
   const role = computed(() => user.value?.role ?? null);
-
   const isAdmin = computed(() => role.value === "admin");
-
   const isCashier = computed(() => role.value === "kasir");
 
   function clearSession() {
@@ -23,6 +20,7 @@ export const useAuthStore = defineStore("auth", () => {
 
     token.value = null;
     user.value = null;
+    initialized.value = true;
   }
 
   async function login(credentials) {
@@ -35,10 +33,15 @@ export const useAuthStore = defineStore("auth", () => {
         throw new Error("Respons autentikasi tidak valid.");
       }
 
-      token.value = response.token;
-      user.value = response.user;
+      if (!["admin", "kasir"].includes(response.user.role)) {
+        throw new Error("Role pengguna tidak dikenali.");
+      }
 
       localStorage.setItem("token", response.token);
+
+      token.value = response.token;
+      user.value = response.user;
+      initialized.value = true;
 
       return response.user;
     } finally {
@@ -60,6 +63,7 @@ export const useAuthStore = defineStore("auth", () => {
     if (initialized.value) return;
 
     if (!token.value) {
+      user.value = null;
       initialized.value = true;
       return;
     }
@@ -67,18 +71,26 @@ export const useAuthStore = defineStore("auth", () => {
     loading.value = true;
 
     try {
-      user.value = await authService.getCurrentUser();
+      const currentUser = await authService.getCurrentUser();
+
+      if (!currentUser || !["admin", "kasir"].includes(currentUser.role)) {
+        clearSession();
+        return;
+      }
+
+      user.value = currentUser;
+      initialized.value = true;
     } catch (error) {
       if (error.response?.status === 401) {
         clearSession();
       } else {
-        // Kegagalan jaringan atau permission tidak
-        // otomatis dianggap sebagai logout.
+        // Gangguan jaringan atau permission tidak menghapus sesi.
+        // initialized tetap false agar dapat dicoba kembali.
+        initialized.value = false;
         throw error;
       }
     } finally {
       loading.value = false;
-      initialized.value = true;
     }
   }
 
