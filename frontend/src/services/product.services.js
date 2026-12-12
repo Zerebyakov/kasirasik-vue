@@ -30,4 +30,9 @@ export const productService = {
     const response = await api.get("/kasir/category/");
     return response.data;
   },
+  
+  async createCategories(payload) {
+    const response = await api.post("/kasir/category/");
+    return response.data;
+  }
 };
